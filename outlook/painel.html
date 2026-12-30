@@ -317,21 +317,23 @@ function ladoMaior(b64, tipo) {
 }
 
 let leitor = null, pedidos = 0;
+const noServidor = /\.vercel\.app$/.test(location.hostname);
+const ligarLeitor = () => leitor || (leitor = new Worker('leitor.js'));
 async function lerComMotor(dados) {
-  if (/\.vercel\.app$/.test(location.hostname)) {
+  if (noServidor) {
     const resp = await fetch('/api/previa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
     return resp.json().catch(() => ({ erro: `Resposta inesperada do servidor (código ${resp.status}).` }));
   }
-  if (!leitor) {
-    leitor = new Worker('leitor.js');
-    $('situacao').textContent = 'Preparando o leitor… (a primeira vez demora um pouco mais)';
-  }
-  const w = leitor, id = ++pedidos;
+  const w = ligarLeitor(), id = ++pedidos, inicio = Date.now();
+  const relogio = setInterval(() => {
+    const s = Math.round((Date.now() - inicio) / 1000);
+    if (s >= 3) $('situacao').textContent = `Preparando o leitor de e-mails… ${s} s. Na primeira vez pode passar de 1 minuto; deixe o painel aberto.`;
+  }, 1000);
   const r = await new Promise(ok => {
-    const fim = resposta => { clearTimeout(limite); w.removeEventListener('message', ouvir); w.removeEventListener('error', falhou); ok(resposta); };
+    const fim = resposta => { clearTimeout(limite); clearInterval(relogio); w.removeEventListener('message', ouvir); w.removeEventListener('error', falhou); ok(resposta); };
     const ouvir = ev => ev.data.id === id && fim(ev.data.resposta);
     const falhou = () => fim({ erro: 'O leitor de e-mails não carregou. Confira a internet, feche e abra o painel.' });
-    const limite = setTimeout(() => fim({ erro: 'O leitor demorou demais para responder. Feche e abra o painel.' }), 90000);
+    const limite = setTimeout(() => fim({ erro: 'O leitor demorou demais para responder. Feche e abra o painel.' }), 240000);
     w.addEventListener('message', ouvir); w.addEventListener('error', falhou);
     w.postMessage({ id, dados });
   });
@@ -518,6 +520,7 @@ function mostrarPainel() {
 }
 
 Office.onReady(() => {
+  if (!noServidor && Office.context.mailbox) ligarLeitor();
   $('ligar').addEventListener('submit', conectar);
   $('gerarToken').addEventListener('click', () => {
     const chave = $('chave').value.trim();

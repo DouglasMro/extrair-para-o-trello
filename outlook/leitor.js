@@ -7,7 +7,6 @@ async function iniciar() {
   const [p, resp] = await Promise.all([loadPyodide({ indexURL: PYODIDE }), fetch('motor.json')]);
   if (!resp.ok) throw new Error('motor.json ' + resp.status);
   const { arquivos, libs } = await resp.json();
-  await p.loadPackage('tzdata', { messageCallback() {} });
   p.FS.mkdirTree('/app/motor');
   for (const [nome, texto] of Object.entries(arquivos)) p.FS.writeFile('/app/motor/' + nome, texto);
   p.runPython(`
