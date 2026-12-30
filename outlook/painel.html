@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extrair para o Trello</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="motor_dados.js?v=742979ab"></script>
+<script src="motor.js?v=742979ab"></script>
 <style>
   body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #172B4D; margin: 0; padding: 14px; background: #fff; }
   h1 { font-size: 16px; margin: 0 0 4px; }
@@ -318,22 +320,26 @@ function ladoMaior(b64, tipo) {
 
 let leitor = null, pedidos = 0;
 const noServidor = /\.vercel\.app$/.test(location.hostname);
-const ligarLeitor = () => leitor || (leitor = new Worker('leitor.js'));
 async function lerComMotor(dados) {
   if (noServidor) {
     const resp = await fetch('/api/previa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
     return resp.json().catch(() => ({ erro: `Resposta inesperada do servidor (código ${resp.status}).` }));
   }
-  const w = ligarLeitor(), id = ++pedidos, inicio = Date.now();
-  const relogio = setInterval(() => {
-    const s = Math.round((Date.now() - inicio) / 1000);
-    if (s >= 3) $('situacao').textContent = `Preparando o leitor de e-mails… ${s} s. Na primeira vez pode passar de 1 minuto; deixe o painel aberto.`;
-  }, 1000);
+  let r;
+  try { r = await Motor.montar(dados); } catch (e) { return { erro: 'O motor não conseguiu ler este e-mail (' + String(e.message || e).slice(0, 160) + ').' }; }
+  if (r.planilha_com_erro) r.aviso = `Não consegui ler a planilha ${r.planilha_com_erro}: confira as peças nela.`;
+  if (!r.falta_pdf) return r;
+  const comPdf = await lerPdf(dados);
+  return comPdf.erro ? { ...r, aviso: 'Não consegui ler o PDF anexado: confira as peças nele.' } : comPdf;
+}
+async function lerPdf(dados) {
+  const w = leitor = leitor || new Worker('leitor.js?v=742979ab'), id = ++pedidos, inicio = Date.now();
+  const relogio = setInterval(() => { $('situacao').textContent = `Lendo o PDF anexado… ${Math.round((Date.now() - inicio) / 1000)} s (pode passar de 1 minuto)`; }, 1000);
   const r = await new Promise(ok => {
     const fim = resposta => { clearTimeout(limite); clearInterval(relogio); w.removeEventListener('message', ouvir); w.removeEventListener('error', falhou); ok(resposta); };
     const ouvir = ev => ev.data.id === id && fim(ev.data.resposta);
-    const falhou = () => fim({ erro: 'O leitor de e-mails não carregou. Confira a internet, feche e abra o painel.' });
-    const limite = setTimeout(() => fim({ erro: 'O leitor demorou demais para responder. Feche e abra o painel.' }), 240000);
+    const falhou = () => fim({ erro: 'não carregou' });
+    const limite = setTimeout(falhou, 120000);
     w.addEventListener('message', ouvir); w.addEventListener('error', falhou);
     w.postMessage({ id, dados });
   });
@@ -369,6 +375,7 @@ async function lerEmail() {
                                   corpo: texto, html: html.length > 2500000 ? '' : html, anexos: lidos, conhecidos });
     if (emailAtual.item !== item) return;
     mostrarPrevia(r);
+    if (r.aviso) $('situacao').insertAdjacentHTML('beforeend', `<div class="aviso">${esc(r.aviso)}</div>`);
     await escolherFotos(item);
     if (feito) $('envio').innerHTML = `<div class="aviso">Este e-mail já virou cartão: <a href="${esc(feito)}" target="_blank" rel="noopener">abrir ↗</a>. Criar de novo faz outro cartão.</div>`;
   } catch (e) {
@@ -520,7 +527,6 @@ function mostrarPainel() {
 }
 
 Office.onReady(() => {
-  if (!noServidor && Office.context.mailbox) ligarLeitor();
   $('ligar').addEventListener('submit', conectar);
   $('gerarToken').addEventListener('click', () => {
     const chave = $('chave').value.trim();
