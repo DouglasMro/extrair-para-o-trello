@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrair para o Trello</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #172B4D; margin: 0; padding: 14px; background: #fff; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  .sub { color: #5E6C84; font-size: 12px; margin: 0 0 12px; }
+  .ok { background: #E6F5EC; color: #1F7A45; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; }
+  .ok a { color: #1F7A45; font-weight: 600; }
+  .erro { background: #FBE7E7; color: #C94444; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; }
+  .aviso { background: #FFF7E6; color: #7A4B00; border-left: 3px solid #FF991F; padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; font-size: 13px; }
+  .aviso ul { margin: 4px 0 0; padding-left: 18px; }
+  label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 10px; }
+  input, select, textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; padding: 7px 9px; border: 1px solid #DFE1E6; border-radius: 6px; background: #fff; }
+  textarea { font-size: 13px; resize: vertical; min-height: 120px; background: #FFFCEB; }
+  textarea.pecas { min-height: 70px; background: #fff; font-family: Consolas, monospace; font-size: 12px; }
+  input.mudou, textarea.mudou { border-color: #FF991F; background: #FFF7E6; }
+  button { font: inherit; font-weight: 600; background: #0052CC; color: #fff; border: 0; border-radius: 6px; padding: 9px 14px; cursor: pointer; width: 100%; }
+  button:disabled { opacity: .5; cursor: default; }
+  .link { background: none; color: #0052CC; font-weight: 400; padding: 4px 0; width: auto; }
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; } .grade .largo { grid-column: 1 / -1; }
+  @media (max-width: 360px) { .grade { grid-template-columns: 1fr; } }
+  .titulo-linha { display: flex; align-items: center; gap: 6px; } .titulo-linha span { color: #5E6C84; font-size: 12px; white-space: nowrap; margin-top: 4px; }
+  .titulo-linha input.id { width: 70px; flex: none; }
+  .secao { font-size: 12px; font-weight: 700; color: #5E6C84; text-transform: uppercase; letter-spacing: .03em; margin: 14px 0 6px; }
+  .marca { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; font-weight: 400; margin: 0; }
+  .marca input { width: auto; display: inline; margin: 0; } .marca small { color: #5E6C84; margin-left: auto; white-space: nowrap; }
+  .marca.capa { padding: 0 0 4px 26px; } .marca.capa small { margin-left: 0; }
+  .riscado { text-decoration: line-through; color: #A5ADBA; }
+  .etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+  .etiqueta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px; color: #fff; cursor: pointer; margin: 0; }
+  .etiqueta input { width: auto; margin: 0; }
+  .rodape { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #5E6C84; margin-top: 10px; gap: 8px; }
+  details { margin: 0 0 10px; } summary { cursor: pointer; color: #0052CC; font-weight: 600; padding: 4px 0; }
+  .msg { border-left: 3px solid #DFE1E6; padding: 2px 0 2px 8px; margin: 8px 0; font-size: 13px; }
+  .msg small { color: #5E6C84; } .msg p { margin: 4px 0 0; white-space: pre-wrap; }
+  .passos { font-size: 13px; color: #5E6C84; margin: 6px 0; padding-left: 18px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <h1>Extrair para o Trello</h1>
+  <p class="sub" id="destino">Peças Cenográficas · Trello</p>
+
+    <form id="ligar" hidden autocomplete="off">
+    <div id="erroLigar"></div>
+    <p>Para o botão criar cartões, ligue-o uma vez à <b>conta de trabalho</b> do Trello.
+       Esteja logado nela no navegador.</p>
+    <ol class="passos">
+      <li>Abra <a href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin</a>,
+          crie uma Power-Up chamada "Extrair para o Trello" (é grátis) e, na aba <b>API key</b>, gere e copie a <b>chave</b>.</li>
+      <li>Cole a chave abaixo e clique em <b>Gerar token</b>: o Trello pergunta se libera o acesso → <b>Permitir</b> → copie o token.</li>
+    </ol>
+    <label>Chave (API key) <input id="chave" type="password" spellcheck="false" required></label>
+    <button id="gerarToken" class="link" type="button">Gerar token ↗</button>
+    <label>Token <input id="token" type="password" spellcheck="false" required></label>
+    <button id="conectar" type="submit">Ligar ao Trello</button>
+    <button id="cancelarLigar" class="link" type="button" hidden>Cancelar</button>
+  </form>
+
+    <div id="escolherQuadro" hidden>
+    <label>Os cartões entram no quadro <select id="quadro"></select></label>
+    <p class="sub">Para o primeiro teste, escolha o quadro de teste. Dá para trocar depois em "Trocar quadro".</p>
+    <button id="usarQuadro" type="button">Usar este quadro</button>
+  </div>
+
+  <div id="painel" hidden>
+    <div id="situacao">Lendo o e-mail…</div>
+    <div id="resultado"></div>
+    <div id="trelloCampos" hidden>
+      <div class="secao">No Trello</div>
+      <label>Entra na lista <select id="lista"><option value="">Carregando…</option></select></label>
+      <div class="grade">
+        <label>Data de entrega <input id="f_entrega" type="date"></label>
+        <label>Hora <input id="f_hora" type="time" value="17:30"></label>
+      </div>
+      <div class="secao">Etiquetas</div>
+      <div id="etiquetas" class="etiquetas"></div>
+      <details id="membrosBox"><summary>Membros (responsáveis)</summary><div id="membros"></div></details>
+    </div>
+    <div id="anexosBox"></div>
+    <div id="envio"></div>
+    <button id="enviar" disabled>Criar cartão no Trello</button>
+    <button id="mesmoAssim" class="link" type="button" hidden>Criar mesmo assim (outro cartão)</button>
+    <div class="rodape"><span id="quem"></span>
+      <span><button id="trocarQuadro" class="link" type="button">Trocar quadro</button> ·
+            <button id="desligar" class="link" type="button">Desligar</button></span></div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dataBr = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+
+const ler = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const gravar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const CONTA_DE_TRABALHO = 'a21319c34113022624b97e22617295529d3d6178c2747425c669349b5bafa7fe';
+const digital = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const API = 'https://api.trello.com/1';
+
+async function trello(metodo, caminho, campos) {
+  const auth = { key: ler('tr_chave'), token: ler('tr_token') };
+  let url = API + caminho, opcoes = { method: metodo };
+  if (metodo === 'GET') {
+    url += (url.includes('?') ? '&' : '?') + new URLSearchParams({ ...campos, ...auth });
+  } else if (campos instanceof FormData) {
+    campos.append('key', auth.key); campos.append('token', auth.token); opcoes.body = campos;
+  } else {
+    const corpo = new URLSearchParams(auth);
+    for (const [k, v] of Object.entries(campos || {})) {
+      if (Array.isArray(v)) { if (v.length) corpo.append(k, v.join(',')); } else if (v !== undefined && v !== null && v !== '') corpo.append(k, v);
+    }
+    opcoes.body = corpo;
+  }
+  let resp;
+  try { resp = await fetch(url, opcoes); } catch (e) { throw new Error('Sem conexão com o Trello.'); }
+  const texto = await resp.text();
+  if (resp.status === 401) throw Object.assign(new Error('O Trello não aceitou a chave/token (pode ter sido revogado). Ligue de novo.'), { desligar: true });
+  if (resp.status === 429) throw new Error('O Trello pediu para ir mais devagar. Espere alguns segundos e tente de novo.');
+  if (!resp.ok) throw new Error(`O Trello recusou (${resp.status}): ${texto.slice(0, 200)}`);
+  try { return JSON.parse(texto); } catch { return texto; }
+}
+
+function mostrarLigar(msg) {
+  ['painel', 'escolherQuadro'].forEach(id => $(id).hidden = true);
+  $('ligar').hidden = false;
+  $('erroLigar').innerHTML = msg ? `<div class="erro">${esc(msg)}</div>` : '';
+  $('cancelarLigar').hidden = !ler('tr_token');
+}
+
+async function conectar(ev) {
+  ev.preventDefault();
+  const chave = $('chave').value.trim(), token = $('token').value.trim();
+  if (!/^[0-9a-f]{32}$/i.test(chave)) return mostrarLigar('A chave do Trello tem 32 letras e números. Confira se copiou a "API key".');
+  if (token.length < 32) return mostrarLigar('O token parece incompleto. Copie de novo a página do Trello.');
+  $('conectar').disabled = true;
+  gravar('tr_chave', chave); gravar('tr_token', token);
+  try {
+    const eu = await trello('GET', '/members/me', { fields: 'username,fullName' });
+    gravar('tr_quem', eu.fullName || eu.username); gravar('tr_usuario', eu.username);
+    $('chave').value = ''; $('token').value = '';
+    await mostrarQuadros(await digital(eu.username) !== CONTA_DE_TRABALHO
+      ? `Atenção: ligado como "${eu.username}", que não parece ser a conta de trabalho. Se não for ela, clique em Desligar.` : '');
+  } catch (e) {
+    gravar('tr_chave', null); gravar('tr_token', null);
+    mostrarLigar(e.message);
+  } finally { $('conectar').disabled = false; }
+}
+
+async function mostrarQuadros(aviso) {
+  ['painel', 'ligar'].forEach(id => $(id).hidden = true);
+  $('escolherQuadro').hidden = false;
+  $('quadro').innerHTML = '<option>Carregando…</option>';
+  try {
+    const qs = await trello('GET', '/members/me/boards', { filter: 'open', fields: 'name' });
+    const atual = ler('tr_quadro');
+    $('quadro').innerHTML = qs.map(q => `<option value="${esc(q.id)}" ${q.id === atual ? 'selected' : ''}>${esc(q.name)}</option>`).join('');
+    gravar('tr_quadros', JSON.stringify(qs.map(q => ({ id: q.id, name: q.name }))));
+    if (aviso) $('quadro').insertAdjacentHTML('beforebegin', `<div class="aviso">${esc(aviso)}</div>`);
+  } catch (e) {
+    if (e.desligar) { desligar(); return mostrarLigar(e.message); }
+    $('quadro').innerHTML = ''; $('escolherQuadro').insertAdjacentHTML('afterbegin', `<div class="erro">${esc(e.message)}</div>`);
+  }
+}
+
+function desligar() { ['tr_chave', 'tr_token', 'tr_quem', 'tr_usuario'].forEach(k => gravar(k, null)); }
+
+let quadro = { id: '', nome: '', listas: [], etiquetas: [], membros: [], proximoId: null };
+const CORES = { green: '#4BCE97', yellow: '#E2B203', orange: '#FAA53D', red: '#F87462', purple: '#9F8FEF', blue: '#579DFF',
+  sky: '#6CC3E0', lime: '#94C748', pink: '#E774BB', black: '#8590A2' };
+const cor = c => CORES[c] || CORES[(c || '').split('_')[0]] || '#8590A2';
+
+async function carregarQuadro() {
+  const id = ler('tr_quadro');
+  const nomes = JSON.parse(ler('tr_quadros') || '[]');
+  quadro = { id, nome: (nomes.find(q => q.id === id) || {}).name || '', listas: [], etiquetas: [], membros: [], proximoId: null };
+  $('destino').textContent = `${quadro.nome || 'Quadro'} · Trello`;
+  $('quem').textContent = 'Trello: ' + ler('tr_quem');
+  programasProntos = calcularProximoId();
+  try {
+    const [listas, etiquetas, membros] = await Promise.all([
+      trello('GET', `/boards/${id}/lists`, { filter: 'open', fields: 'name' }),
+      trello('GET', `/boards/${id}/labels`, { fields: 'name,color', limit: 100 }),
+      trello('GET', `/boards/${id}/members`, { fields: 'fullName,username' })]);
+    quadro.listas = listas.filter(l => !/^\s*(finaliz|conclu|cancel)/i.test(l.name));
+    quadro.etiquetas = etiquetas.filter(e => e.name || e.color);
+    quadro.membros = membros;
+    const salva = ler('tr_lista_' + id);
+    $('lista').innerHTML = quadro.listas.map(l => `<option value="${esc(l.id)}" ${l.id === salva ? 'selected' : ''}>${esc(l.name)}</option>`).join('')
+      || '<option value="">Nenhuma lista aberta</option>';
+    $('etiquetas').innerHTML = quadro.etiquetas.map(e => `<label class="etiqueta" style="background:${cor(e.color)}">
+      <input type="checkbox" value="${esc(e.id)}">${esc(e.name || '(sem nome)')}</label>`).join('') || '<span class="sub">Este quadro não tem etiquetas.</span>';
+    $('membros').innerHTML = quadro.membros.map(m => `<label class="marca"><input type="checkbox" value="${esc(m.id)}">${esc(m.fullName || m.username)}</label>`).join('');
+    $('trelloCampos').hidden = false;
+  } catch (e) {
+    if (e.desligar) { desligar(); return mostrarLigar(e.message); }
+    $('envio').innerHTML = `<div class="erro">Não consegui ler o quadro: ${esc(e.message)}</div>`;
+  }
+  podeEnviar();
+}
+
+const SERVICO_NO_TITULO = /^(montagem|movimenta|reforma|an[aá]lise|recolh|descart|desprodu|separa|empr[eé]st)/i;
+let programasProntos = Promise.resolve();
+async function calcularProximoId() {
+  const nomes = JSON.parse(ler('tr_quadros') || '[]');
+  const real = nomes.find(q => /pe[çc]as\s+cenogr/i.test(q.name)) || { id: quadro.id };
+  try {
+    const cartoes = await trello('GET', `/boards/${real.id}/cards/all`, { fields: 'name' });
+    let maior = 0;
+    const programas = new Map();
+    for (const c of cartoes) {
+      const m = /^\s*ID\s*(\d{1,4})\b/i.exec(c.name || '');
+      if (m && +m[1] > maior) maior = +m[1];
+      const p = /^\s*ID\s*\d{1,4}(?:\.\d+)?\s*-\s*(.+?)\s+-\s/i.exec(c.name || '');
+      const nome = p && p[1].replace(/\s+/g, ' ').trim().toUpperCase();
+      if (nome && nome.length <= 60 && !SERVICO_NO_TITULO.test(nome)) programas.set(nome, (programas.get(nome) || 0) + 1);
+    }
+    quadro.proximoId = maior + 1;
+    gravar('tr_programas', JSON.stringify([...programas].sort((a, b) => b[1] - a[1]).slice(0, 500).map(x => x[0])));
+  } catch { quadro.proximoId = null; }
+  if ($('f_id') && !$('f_id').dataset.mexido) $('f_id').value = quadro.proximoId || '';
+}
+
+let previa = null, tituloMexido = false, emailAtual = null;
+const CAMPOS = [['conteudo', 'Conteúdo (novela/programa)'], ['cenario', 'Cenário'], ['tipo_demanda', 'Tipo de serviço'],
+  ['solicitante', 'Solicitante'], ['local_entrega', 'Local de entrega'], ['codigo_cliente', 'Código do pedido']];
+const valor = c => ($('f_' + c) ? $('f_' + c).value.replace(/\s+/g, ' ').trim() : '');
+
+function tituloAuto() {
+  const v = Object.fromEntries(CAMPOS.map(([c]) => [c, valor(c)]));
+  if (v.conteudo || v.cenario) return [v.conteudo, v.cenario, v.tipo_demanda, v.solicitante].filter(Boolean).map(p => p.toUpperCase()).join(' - ');
+  return (v.tipo_demanda ? v.tipo_demanda.toUpperCase() + ' - ' : '') + (previa ? previa.assunto.replace(/^\s*((res|re|enc|fw|fwd|rv)\s*:\s*)+/i, '').trim() : '');
+}
+
+function ordemAuto() {
+  const s = valor('tipo_demanda'), local = valor('local_entrega');
+  if (previa && previa.ordem && s === (previa.campos.tipo_demanda || '') && local === (previa.campos.local_entrega || '')) return previa.ordem;
+  const destino = !local || /^pr[eé][- ]?montagem/i.test(local) ? 'PARA A PRÉ MONTAGEM' : `PARA ${local.toUpperCase()}`;
+  let linha;
+  if (s === 'RECOLHIMENTO') linha = 'RECOLHER AS PEÇAS CENOGRÁFICAS' + (local ? ` ${destino}.` : '.');
+  else if (s === 'DESCARTE') linha = 'MOVIMENTAR AS PEÇAS PARA O DESCARTE.';
+  else if (s === 'DESPRODUÇÃO') linha = 'DESPRODUZIR AS PEÇAS DO PEDIDO.';
+  else linha = `MOVIMENTAR AS PEÇAS ${destino}.`;
+  return [linha, ...((previa && previa.ordem) || '').split('\n').slice(1)].join('\n');
+}
+let ordemMexida = false;
+
+function marcarMudancas() {
+  if (!previa) return;
+  CAMPOS.forEach(([c]) => $('f_' + c).classList.toggle('mudou', valor(c) !== (previa.campos[c] || '')));
+  if (!tituloMexido) $('f_titulo').value = tituloAuto();
+  if (!ordemMexida) $('f_ordem').value = ordemAuto();
+  $('f_anotacao').classList.toggle('mudou', $('f_anotacao').value.trim() !== (previa.anotacao || '').trim());
+  document.querySelectorAll('#anexosBox .marca input[type=checkbox]').forEach(i => i.closest('.marca').querySelector('span').classList.toggle('riscado', !i.checked));
+}
+
+function mostrarPrevia(r) {
+  if (r.erro) { $('situacao').innerHTML = `<div class="erro">${esc(r.erro)}</div>`; return; }
+  previa = r; tituloMexido = false; ordemMexida = false;
+  $('situacao').innerHTML = `<div class="ok">✓ O motor leu o e-mail${r.formulario ? ' — 📋 formulário do cliente reconhecido' : ''}. Confira e corrija o que precisar antes de criar.</div>`;
+  const campo = ([c, rotulo]) => c === 'tipo_demanda'
+    ? `<label>${rotulo}<select id="f_tipo_demanda" title="O motor leu: ${esc(r.servico_lido || '—')}">
+        <option value="">— escolha —</option>${(r.tipos || []).map(t => `<option ${t === r.campos[c] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
+    : `<label class="${c === 'cenario' || c === 'conteudo' ? 'largo' : ''}">${rotulo}<input id="f_${c}" value="${esc(r.campos[c] || '')}"></label>`;
+  const pecas = r.listas_pecas || [];
+  $('resultado').innerHTML = `
+    <label>Título do cartão <div class="titulo-linha"><span>ID</span><input id="f_id" class="id" inputmode="numeric" value="${esc(quadro.proximoId || '')}"><span>–</span><input id="f_titulo" value="${esc(r.titulo)}"></div></label>
+    <div class="grade">${CAMPOS.map(campo).join('')}</div>
+    <label>Ordem para a equipe (abre a descrição do cartão)<textarea id="f_ordem" style="min-height:60px;text-transform:uppercase">${esc(r.ordem || '')}</textarea></label>
+    <label>Pedido do cliente (vai embaixo da ordem, para consulta)<textarea id="f_anotacao">${esc(r.anotacao)}</textarea></label>
+    <button type="button" class="link" id="voltarMotor">↺ Voltar ao que o motor leu</button>
+    <div class="secao">Checklist de peças</div>
+    <div id="checklists">${pecas.length ? pecas.map((l, i) => `
+      <label>Nome do checklist <input class="cl-nome" value="${esc(l.titulo)}"></label>
+      <label>Peças (uma por linha) <textarea class="pecas cl-itens">${esc(l.itens.join('\n'))}</textarea></label>`).join('')
+      : '<p class="sub">O motor não achou tabela de peças neste e-mail.</p>'}</div>
+    <button type="button" class="link" id="maisChecklist">+ Adicionar checklist</button>
+    ${(r.conversa || []).length ? `<details><summary>+ ${r.conversa.length} ${r.conversa.length === 1 ? 'mensagem' : 'mensagens'} da conversa</summary>
+      ${r.conversa.map(m => `<div class="msg"><b>${esc(m.autor || 'Sem nome')}</b> <small>${dataBr(m.data)}</small><p>${esc(m.texto)}</p></div>`).join('')}</details>` : ''}`;
+  if (!$('f_entrega').dataset.mexido) $('f_entrega').value = r.campos.prazo || '';
+  podeEnviar();
+}
+
+function ligarFormulario() {
+  $('resultado').addEventListener('input', ev => {
+    if (ev.target.id === 'f_titulo') tituloMexido = true;
+    if (ev.target.id === 'f_ordem') ordemMexida = true;
+    if (ev.target.id === 'f_id') ev.target.dataset.mexido = '1';
+    marcarMudancas();
+  });
+  $('anexosBox').addEventListener('change', marcarMudancas);
+  $('f_entrega').addEventListener('input', () => { $('f_entrega').dataset.mexido = '1'; });
+  $('resultado').addEventListener('click', ev => {
+    if (ev.target.id === 'voltarMotor') {
+      CAMPOS.forEach(([c]) => { $('f_' + c).value = previa.campos[c] || ''; });
+      tituloMexido = false; ordemMexida = false; $('f_anotacao').value = previa.anotacao || ''; marcarMudancas();
+    }
+    if (ev.target.id === 'maisChecklist') {
+      $('checklists').querySelector('p.sub')?.remove();
+      $('checklists').insertAdjacentHTML('beforeend', `<label>Nome do checklist <input class="cl-nome" value="Peças"></label>
+        <label>Peças (uma por linha) <textarea class="pecas cl-itens"></textarea></label>`);
+    }
+  });
+}
+
+const cb = fn => new Promise((ok, erro) => fn(r => r.status === Office.AsyncResultStatus.Succeeded ? ok(r.value) : erro(r.error || new Error('falhou'))));
+const IMAGEM = /\.(jpe?g|png|gif|webp|bmp|heic)$/i;
+const FOTO_GRANDE = 100 * 1024, FOTO_LARGA = 600;
+
+function ladoMaior(b64, tipo) {
+  return new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.max(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0);
+    i.src = `data:${tipo || 'image/png'};base64,${b64}`; });
+}
+
+let leitor = null, pedidos = 0;
+async function lerComMotor(dados) {
+  if (/\.vercel\.app$/.test(location.hostname)) {
+    const resp = await fetch('/api/previa', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+    return resp.json().catch(() => ({ erro: `Resposta inesperada do servidor (código ${resp.status}).` }));
+  }
+  if (!leitor) {
+    leitor = new Worker('leitor.js');
+    $('situacao').textContent = 'Preparando o leitor… (a primeira vez demora um pouco mais)';
+  }
+  const w = leitor, id = ++pedidos;
+  const r = await new Promise(ok => {
+    const fim = resposta => { clearTimeout(limite); w.removeEventListener('message', ouvir); w.removeEventListener('error', falhou); ok(resposta); };
+    const ouvir = ev => ev.data.id === id && fim(ev.data.resposta);
+    const falhou = () => fim({ erro: 'O leitor de e-mails não carregou. Confira a internet, feche e abra o painel.' });
+    const limite = setTimeout(() => fim({ erro: 'O leitor demorou demais para responder. Feche e abra o painel.' }), 90000);
+    w.addEventListener('message', ouvir); w.addEventListener('error', falhou);
+    w.postMessage({ id, dados });
+  });
+  if (r.erro && leitor === w) { w.terminate(); leitor = null; }
+  return r;
+}
+
+async function lerEmail() {
+  const item = Office.context.mailbox && Office.context.mailbox.item;
+  previa = null; $('resultado').innerHTML = ''; $('envio').innerHTML = ''; $('anexosBox').innerHTML = ''; $('mesmoAssim').hidden = true;
+  delete $('f_entrega').dataset.mexido; $('f_entrega').value = '';
+  if (!item) { $('situacao').innerHTML = '<div class="erro">Abra um e-mail para usar o botão.</div>'; return podeEnviar(); }
+  $('situacao').textContent = 'Lendo o e-mail…';
+  const de = item.from ? `${item.from.displayName} <${item.from.emailAddress}>` : '';
+  emailAtual = { item, assunto: item.subject || '', idMsg: item.internetMessageId || item.itemId || '', anexos: [] };
+  const feito = ler('tr_feito_' + emailAtual.idMsg);
+  try {
+    const [html, texto] = await Promise.all([cb(f => item.body.getAsync(Office.CoercionType.Html, f)),
+                                             cb(f => item.body.getAsync(Office.CoercionType.Text, f))]);
+    const lidos = [];
+    for (const a of (item.attachments || [])) {
+      const nome = a.name || 'anexo';
+      const info = { id: a.id, nome, kb: Math.max(1, Math.round((a.size || 0) / 1024)), inline: !!a.isInline,
+                     tipo: a.contentType || '', especie: a.attachmentType, imagem: IMAGEM.test(nome), marcado: true };
+      if (/\.(xlsx|xlsm|pdf)$/i.test(nome) && a.size <= 2 * 1024 * 1024 && item.getAttachmentContentAsync) {
+        try { const c = await cb(f => item.getAttachmentContentAsync(a.id, f)); if (c.format === 'base64') lidos.push({ nome, b64: c.content }); } catch {}
+      }
+      emailAtual.anexos.push(info);
+    }
+    if (!ler('tr_programas')) await Promise.race([programasProntos, pausa(6000)]);
+    const conhecidos = JSON.parse(ler('tr_programas') || '[]');
+    const r = await lerComMotor({ assunto: item.subject, de, data: item.dateTimeCreated ? item.dateTimeCreated.toISOString() : '',
+                                  corpo: texto, html: html.length > 2500000 ? '' : html, anexos: lidos, conhecidos });
+    if (emailAtual.item !== item) return;
+    mostrarPrevia(r);
+    await escolherFotos(item);
+    if (feito) $('envio').innerHTML = `<div class="aviso">Este e-mail já virou cartão: <a href="${esc(feito)}" target="_blank" rel="noopener">abrir ↗</a>. Criar de novo faz outro cartão.</div>`;
+  } catch (e) {
+    $('situacao').innerHTML = `<div class="erro">O Outlook não deixou ler o e-mail: ${esc(e.message || e)}</div>`;
+  }
+  podeEnviar();
+}
+
+async function escolherFotos(item) {
+  const vistos = new Set();
+  for (const a of emailAtual.anexos) {
+    const chave = a.nome + '|' + a.kb;
+    if (a.inline && a.imagem) {
+      if (vistos.has(chave)) { a.marcado = false; a.motivo = 'repetida'; continue; }
+      vistos.add(chave);
+      if (a.kb * 1024 < FOTO_GRANDE) {
+        let lado = 0;
+        try { const c = await cb(f => item.getAttachmentContentAsync(a.id, f)); if (c.format === 'base64') lado = await ladoMaior(c.content, a.tipo); } catch {}
+        if (lado < FOTO_LARGA) { a.marcado = false; a.motivo = 'assinatura'; }
+      }
+    }
+  }
+  const capa = (emailAtual.anexos.find(a => a.imagem && a.marcado) || {}).id;
+  const linha = a => `<label class="marca"><input type="checkbox" data-id="${esc(a.id)}" ${a.marcado ? 'checked' : ''}>
+    <span>${a.imagem ? '🖼️' : '📎'} ${esc(a.nome)}</span><small>${a.kb} KB${a.motivo === 'assinatura' ? ' · assinatura?' : ''}</small></label>
+    ${a.imagem ? `<label class="marca capa"><input type="radio" name="capa" value="${esc(a.id)}" ${a.id === capa ? 'checked' : ''}><small>usar como capa do cartão</small></label>` : ''}`;
+  const semCapa = emailAtual.anexos.some(a => a.imagem)
+    ? `<label class="marca capa"><input type="radio" name="capa" value="" ${capa ? '' : 'checked'}><small>sem capa</small></label>` : '';
+  const temEml = !!(item.getAsFileAsync);
+  $('anexosBox').innerHTML = `<div class="secao">Anexos que vão para o cartão</div>
+    ${temEml ? `<label class="marca"><input type="checkbox" id="anexarEml" checked><span>📧 Cópia do e-mail (.eml)</span><small>o pedido inteiro</small></label>` : ''}
+    ${emailAtual.anexos.map(linha).join('') || '<p class="sub">O e-mail não tem fotos nem anexos.</p>'}${semCapa}
+    ${emailAtual.anexos.some(a => a.motivo === 'assinatura') ? '<p class="sub">Imagens pequenas do corpo parecem assinatura/logo e vêm desmarcadas — marque se for foto da peça.</p>' : ''}`;
+}
+
+function podeEnviar() {
+  $('enviar').disabled = !(previa && ler('tr_token') && $('lista').value && quadro.listas.length);
+}
+
+function montarDescricao() {
+  const v = c => valor(c);
+  const ordem = $('f_ordem').value.trim().toUpperCase();
+  const dados = [v('codigo_cliente') && `Pedido ${v('codigo_cliente')}`, v('solicitante') && `Solicitante: ${v('solicitante')}`,
+    v('local_entrega') && `Local de entrega: ${v('local_entrega')}`, previa && previa.pedido_em && `Pedido em ${dataBr(previa.pedido_em).replace(', ', ' às ')}`].filter(Boolean);
+  const pedido = $('f_anotacao').value.trim();
+  const consulta = [dados.join(' · '), pedido].filter(Boolean).join('\n\n');
+  return (ordem + (consulta ? `\n\n---\n\n**Pedido do cliente**\n${consulta}` : '')).trim().slice(0, 16000);
+}
+
+function dueIso() {
+  const d = $('f_entrega').value;
+  if (!d) return '';
+  const [h, mi] = ($('f_hora').value || '17:30').split(':');
+  const [a, m, dia] = d.split('-').map(Number);
+  return new Date(a, m - 1, dia, +h || 0, +mi || 0).toISOString();
+}
+
+const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+const b64ParaBlob = (b64, tipo) => { const bin = atob(b64), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return new Blob([b], { type: tipo || 'application/octet-stream' }); };
+const LIMITE_TRELLO = 10 * 1024 * 1024;
+
+async function anexar(idCartao, blob, nome, capa) {
+  if (blob.size > LIMITE_TRELLO) throw new Error(`${nome}: maior que 10 MB (limite do Trello grátis)`);
+  const fd = new FormData(); fd.append('file', blob, nome); fd.append('name', nome); fd.append('setCover', capa ? 'true' : 'false');
+  await trello('POST', `/cards/${idCartao}/attachments`, fd);
+}
+
+async function jaExiste(codigo) {
+  if (!codigo) return null;
+  try {
+    const r = await trello('GET', '/search', { query: `"${codigo}"`, idBoards: quadro.id, modelTypes: 'cards', card_fields: 'name,shortUrl,closed', cards_limit: 5, partial: 'false' });
+    return (r.cards || []).find(c => !c.closed) || null;
+  } catch { return null; }
+}
+
+async function criarCartao(mesmoAssim) {
+  $('enviar').disabled = true; $('mesmoAssim').hidden = true;
+  const passo = t => { $('envio').innerHTML = `<p class="sub">${esc(t)}</p>`; };
+  const codigo = valor('codigo_cliente');
+  if (!mesmoAssim) {
+    passo('Conferindo se o pedido já tem cartão…');
+    const existe = await jaExiste(codigo);
+    if (existe) {
+      $('envio').innerHTML = `<div class="erro">Já existe um cartão com o pedido ${esc(codigo)}:<br>${esc(existe.name)}<br>
+        <a href="${esc(existe.shortUrl)}" target="_blank" rel="noopener">Abrir o cartão que já existe ↗</a></div>`;
+      $('mesmoAssim').hidden = false; podeEnviar(); return;
+    }
+  }
+  const id = ($('f_id').value || '').replace(/\D/g, '');
+  const titulo = $('f_titulo').value.replace(/\s+/g, ' ').trim().replace(/^ID\s*\d*\s*-\s*/i, '');
+  const nome = ((id ? `ID ${id} - ` : '') + titulo).slice(0, 500);
+  const avisos = [];
+  let cartao;
+  try {
+    passo('Criando o cartão…');
+    cartao = await trello('POST', '/cards', {
+      idList: $('lista').value, name: nome, desc: montarDescricao(), pos: 'top', due: dueIso(),
+      idLabels: [...document.querySelectorAll('#etiquetas input:checked')].map(i => i.value),
+      idMembers: [...document.querySelectorAll('#membros input:checked')].map(i => i.value) });
+  } catch (e) {
+    if (e.desligar) { desligar(); return mostrarLigar(e.message); }
+    $('envio').innerHTML = `<div class="erro">Nada foi criado: ${esc(e.message)}</div>`; podeEnviar(); return;
+  }
+  const nomes = [...document.querySelectorAll('.cl-nome')], itens = [...document.querySelectorAll('.cl-itens')];
+  for (let i = 0; i < itens.length; i++) {
+    const linhas = itens[i].value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!linhas.length) continue;
+    try {
+      passo(`Checklist "${nomes[i].value}" (${linhas.length} peças)…`);
+      const cl = await trello('POST', `/cards/${cartao.id}/checklists`, { name: nomes[i].value.trim() || 'Peças' });
+      for (const l of linhas) { await trello('POST', `/checklists/${cl.id}/checkItems`, { name: l.slice(0, 16000), pos: 'bottom' }); await pausa(120); }
+    } catch (e) { avisos.push(`Checklist "${nomes[i].value}": ${e.message}`); }
+  }
+  const item = emailAtual.item;
+  const idCapa = (document.querySelector('#anexosBox input[name="capa"]:checked') || {}).value || '';
+  for (const a of emailAtual.anexos) {
+    const marcado = document.querySelector(`#anexosBox input[data-id="${CSS.escape(a.id)}"]`);
+    if (!marcado || !marcado.checked) continue;
+    try {
+      passo(`Anexando ${a.nome}…`);
+      const c = await cb(f => item.getAttachmentContentAsync(a.id, f));
+      if (c.format === 'base64') await anexar(cartao.id, b64ParaBlob(c.content, a.tipo), a.nome, a.imagem && a.id === idCapa);
+      else if (c.format === 'eml') await anexar(cartao.id, new Blob([c.content], { type: 'message/rfc822' }), a.nome.replace(/(\.eml)?$/i, '.eml'));
+      else if (c.format === 'url') await trello('POST', `/cards/${cartao.id}/attachments`, { url: c.content, name: a.nome });
+      else avisos.push(`${a.nome}: tipo de anexo que o Outlook não entrega`);
+    } catch (e) { avisos.push(`${a.nome}: ${e.message || 'não consegui anexar'}`); }
+  }
+  if ($('anexarEml') && $('anexarEml').checked) {
+    try {
+      passo('Anexando a cópia do e-mail…');
+      const eml = await cb(f => item.getAsFileAsync(f));
+      const arq = (emailAtual.assunto || 'pedido').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) + '.eml';
+      await anexar(cartao.id, b64ParaBlob(eml, 'message/rfc822'), arq);
+    } catch (e) { avisos.push(`Cópia do e-mail: ${e.message || 'não consegui anexar'}`); }
+  }
+  gravar('tr_feito_' + emailAtual.idMsg, cartao.shortUrl || cartao.url);
+  const lista = (quadro.listas.find(l => l.id === $('lista').value) || {}).name || '';
+  $('envio').innerHTML = `<div class="ok">✓ Cartão criado na lista <b>${esc(lista)}</b>:<br>${esc(nome)}<br>
+    <a href="${esc(cartao.shortUrl || cartao.url)}" target="_blank" rel="noopener">Abrir no Trello ↗</a></div>
+    ${avisos.length ? `<div class="aviso"><b>⚠️ Confira no cartão:</b><ul>${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}`;
+  if (quadro.proximoId && +id === quadro.proximoId) quadro.proximoId++;
+}
+
+function mostrarPainel() {
+  ['ligar', 'escolherQuadro'].forEach(id => $(id).hidden = true);
+  $('painel').hidden = false;
+  carregarQuadro();
+  lerEmail();
+}
+
+Office.onReady(() => {
+  $('ligar').addEventListener('submit', conectar);
+  $('gerarToken').addEventListener('click', () => {
+    const chave = $('chave').value.trim();
+    if (!/^[0-9a-f]{32}$/i.test(chave)) return mostrarLigar('Cole primeiro a chave (API key) e depois clique em Gerar token.');
+    window.open('https://trello.com/1/authorize?' + new URLSearchParams({ expiration: 'never', scope: 'read,write',
+      response_type: 'token', name: 'Extrair para o Trello', key: chave }), '_blank', 'noopener');
+  });
+  $('cancelarLigar').addEventListener('click', () => ler('tr_quadro') ? mostrarPainel() : mostrarQuadros());
+  $('usarQuadro').addEventListener('click', () => { if ($('quadro').value) { gravar('tr_quadro', $('quadro').value); mostrarPainel(); } });
+  $('trocarQuadro').addEventListener('click', () => mostrarQuadros());
+  $('desligar').addEventListener('click', () => { desligar(); mostrarLigar('Desligado. A chave e o token foram apagados deste navegador.'); });
+  $('lista').addEventListener('change', () => { gravar('tr_lista_' + quadro.id, $('lista').value); podeEnviar(); });
+  ligarFormulario();
+  $('enviar').addEventListener('click', () => criarCartao(false));
+  $('mesmoAssim').addEventListener('click', () => criarCartao(true));
+  if (!Office.context.mailbox) {
+    $('painel').hidden = false; ['enviar', 'trocarQuadro', 'desligar'].forEach(id => $(id).hidden = true);
+    $('situacao').innerHTML = '<div class="erro">Este painel abre pelo botão "Extrair para o Trello" dentro do Outlook.</div>';
+    return;
+  }
+  if (Office.context.mailbox.addHandlerAsync)
+    Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => !$('painel').hidden && lerEmail());
+  if (window.SIMULACAO && !ler('tr_token')) { $('painel').hidden = false; return lerEmail(); }
+  if (!ler('tr_token')) return mostrarLigar();
+  if (!ler('tr_quadro')) return mostrarQuadros();
+  mostrarPainel();
+});
+</script>
+</body>
+</html>
