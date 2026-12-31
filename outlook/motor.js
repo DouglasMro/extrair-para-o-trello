@@ -25,7 +25,7 @@ const Motor = (() => {
       } else if (c === '.') s += f.includes('s') ? '[\\s\\S]' : '[^\\n]';
       else if (c === '$') s += f.includes('m') ? '(?![^\\n])' : '(?=\\n?(?![\\s\\S]))';
       else if (c === '^') s += f.includes('m') ? '(?<![^\\n])' : '^';
-      else if (c === '(' && p.startsWith('(?P<', i)) { s += '(?<'; i += 3; }
+      else if (p.slice(i, i + 4) === '(?P<') { s += '(?<'; i += 3; }
       else s += c;
     }
     return s;

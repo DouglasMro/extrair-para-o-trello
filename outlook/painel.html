@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extrair para o Trello</title>
 <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-<script src="motor_dados.js?v=742979ab"></script>
-<script src="motor.js?v=742979ab"></script>
+<script src="motor_dados.js?v=61e27e7a"></script>
+<script src="motor.js?v=61e27e7a"></script>
 <style>
   body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: #172B4D; margin: 0; padding: 14px; background: #fff; }
   h1 { font-size: 16px; margin: 0 0 4px; }
@@ -333,7 +333,7 @@ async function lerComMotor(dados) {
   return comPdf.erro ? { ...r, aviso: 'Não consegui ler o PDF anexado: confira as peças nele.' } : comPdf;
 }
 async function lerPdf(dados) {
-  const w = leitor = leitor || new Worker('leitor.js?v=742979ab'), id = ++pedidos, inicio = Date.now();
+  const w = leitor = leitor || new Worker('leitor.js?v=61e27e7a'), id = ++pedidos, inicio = Date.now();
   const relogio = setInterval(() => { $('situacao').textContent = `Lendo o PDF anexado… ${Math.round((Date.now() - inicio) / 1000)} s (pode passar de 1 minuto)`; }, 1000);
   const r = await new Promise(ok => {
     const fim = resposta => { clearTimeout(limite); clearInterval(relogio); w.removeEventListener('message', ouvir); w.removeEventListener('error', falhou); ok(resposta); };

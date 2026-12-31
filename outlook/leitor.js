@@ -4,7 +4,7 @@ importScripts(PYODIDE + 'pyodide.js');
 let py, libsProntas = null;
 
 async function iniciar() {
-  const [p, resp] = await Promise.all([loadPyodide({ indexURL: PYODIDE }), fetch('motor.json?v=742979ab')]);
+  const [p, resp] = await Promise.all([loadPyodide({ indexURL: PYODIDE }), fetch('motor.json?v=61e27e7a')]);
   if (!resp.ok) throw new Error('motor.json ' + resp.status);
   const { arquivos, libs } = await resp.json();
   p.FS.mkdirTree('/app/motor');
